@@ -7,7 +7,8 @@
         ExtendsContentIntoTitleBar="True"
         WindowBackdropType="Mica"
         WindowCornerPreference="Round"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        KeyDown="Window_KeyDown">
 
     <Grid DataContext="{x:Static local:Loc.Instance}">
         <Grid.RowDefinitions>
@@ -118,6 +119,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
                             <TextBlock Text="{Binding ModesHeader}" FontSize="18" FontWeight="Bold" Margin="4,0,0,10"/>
@@ -142,6 +144,18 @@
 
                             <ui:Button Grid.Row="2" Content="{Binding BtnNewMode}" Appearance="Primary"
                                        Click="NewMode_Click" HorizontalAlignment="Stretch" Margin="0,10,0,0"/>
+
+                            <!-- JSON Profil Yedekleme -->
+                            <Grid Grid.Row="3" Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Content="📤 Dışa Aktar" FontSize="11" Padding="6,5" Margin="0,0,3,0"
+                                        Click="ExportModes_Click" ToolTip="Modları JSON olarak yedekle"/>
+                                <Button Grid.Column="1" Content="📥 İçe Aktar" FontSize="11" Padding="6,5" Margin="3,0,0,0"
+                                        Click="ImportModes_Click" ToolTip="JSON dosyasından mod yükle"/>
+                            </Grid>
                         </Grid>
 
                         <Grid Grid.Column="1" Margin="8,0,0,0">
@@ -172,12 +186,11 @@
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="{x:Type local:ModeColor}">
                                                         <Button Width="32" Height="32" Margin="0,0,6,6" Padding="0" Cursor="Hand"
-                        Click="PaletteColor_Click" Tag="{Binding Value}" ToolTip="{Binding Name}">
+                                                                Click="PaletteColor_Click" Tag="{Binding Value}" ToolTip="{Binding Name}">
                                                             <Button.Template>
                                                                 <ControlTemplate TargetType="Button">
                                                                     <Grid>
                                                                         <Ellipse Fill="{Binding Value}" Stroke="{Binding Value}" StrokeThickness="1"/>
-                                                                        <!-- Eğer seçiliyse üzerine beyaz bir halka çiz -->
                                                                         <Ellipse Stroke="White" StrokeThickness="2" Margin="4" Opacity="0.5"/>
                                                                     </Grid>
                                                                 </ControlTemplate>
@@ -190,8 +203,8 @@
                                             <!-- Özel HEX Kodu Girişi -->
                                             <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,0,0,0">
                                                 <TextBlock Text="Özel HEX:" FontSize="11" Foreground="Gray" Margin="0,0,0,4"/>
-                                                <ui:TextBox Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}" 
-                    Width="85" MaxLength="7" LostFocus="Field_LostFocus"/>
+                                                <ui:TextBox Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}"
+                                                            Width="85" MaxLength="7" LostFocus="Field_LostFocus"/>
                                             </StackPanel>
                                         </Grid>
 
@@ -209,6 +222,85 @@
                                         </Grid>
                                         <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=HotkeyHint}" Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,0"/>
 
+                                        <!-- POMODORO & GÜÇ PLANI & ENGELLEME -->
+                                        <Border CornerRadius="8" Background="#15FFFFFF" Padding="12" Margin="0,14,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="🎯 Odaklanma &amp; Sistem Otomasyonu" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+                                                <!-- Pomodoro -->
+                                                <CheckBox Content="Bu mod açıldığında Pomodoro sayacını başlat"
+                                                          IsChecked="{Binding EnablePomodoro, Mode=TwoWay}" Click="Field_LostFocus" Margin="0,0,0,6"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                                    <TextBlock Text="Çalışma (dk):" VerticalAlignment="Center" Foreground="Gray" Margin="0,0,6,0"/>
+                                                    <TextBox Text="{Binding WorkMinutes, UpdateSourceTrigger=PropertyChanged}" Width="45" Margin="0,0,14,0" LostFocus="Field_LostFocus"/>
+                                                    <TextBlock Text="Mola (dk):" VerticalAlignment="Center" Foreground="Gray" Margin="0,0,6,0"/>
+                                                    <TextBox Text="{Binding BreakMinutes, UpdateSourceTrigger=PropertyChanged}" Width="45" LostFocus="Field_LostFocus"/>
+                                                </StackPanel>
+
+                                                <!-- Güç Planı -->
+                                                <TextBlock Text="Windows Güç Planı:" Foreground="Gray" FontSize="12" Margin="0,0,0,4"/>
+                                                <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding PowerPlanGuid, Mode=TwoWay}"
+          LostFocus="Field_LostFocus" Margin="0,0,0,10">
+                                                    <ComboBoxItem Content="Değiştirme (Varsayılan)" Tag=""/>
+                                                    <ComboBoxItem Content="⚡ Yüksek Performans" Tag="8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"/>
+                                                    <ComboBoxItem Content="⚖️ Dengeli" Tag="381b4222-f694-41f0-9685-ff5bb260df2e"/>
+                                                    <ComboBoxItem Content="🔋 Güç Tasarrufu" Tag="a1841308-3541-4fab-bc81-f71556f20b4a"/>
+                                                </ComboBox>
+
+                                                <!-- Ses Çıkış Cihazı -->
+                                                <TextBlock Text="Ses Çıkış Cihazı:" Foreground="Gray" FontSize="12" Margin="0,0,0,4"/>
+                                                <Grid Margin="0,0,0,10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <ComboBox x:Name="AudioDeviceComboBox"
+              DisplayMemberPath="Name"
+              SelectedValuePath="Id"
+              SelectedValue="{Binding PreferredAudioDeviceId, Mode=TwoWay}"
+              LostFocus="Field_LostFocus"/>
+                                                    <Button Grid.Column="1" Content="🔄" ToolTip="Ses cihazlarını yenile"
+            Margin="6,0,0,0" Padding="8,4" Click="RefreshAudioDevices_Click"/>
+                                                </Grid>
+
+                                                <!-- Moda Özel Ses Seviyesi -->
+                                                <CheckBox Content="Bu mod açıldığında ses seviyesini ayarla"
+          IsChecked="{Binding SetVolumeOnRun, Mode=TwoWay}" Click="Field_LostFocus" Margin="0,0,0,4"/>
+                                                <Grid Margin="0,0,0,10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="42"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Slider Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1"
+            Value="{Binding TargetVolume, Mode=TwoWay}" LostFocus="Field_LostFocus"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding TargetVolume, StringFormat={}{0}%}"
+               HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                                </Grid>
+
+                                                <!-- Dikkat Dağıtıcı Engelleme -->
+                                                <TextBlock Text="Engellenecek Uygulamalar (Örn: Discord, Steam):" Foreground="Gray" FontSize="12" Margin="0,0,0,4"/>
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <ui:TextBox x:Name="BlockedAppInput" PlaceholderText="Uygulama adı (exe olmadan)..."/>
+                                                    <Button Grid.Column="1" Content="+ Ekle" Margin="6,0,0,0" Click="AddBlockedApp_Click"/>
+                                                </Grid>
+                                                <ListBox ItemsSource="{Binding BlockedProcesses}" MaxHeight="90" Background="Transparent" BorderThickness="0">
+                                                    <ListBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="🚫 " VerticalAlignment="Center"/>
+                                                                <TextBlock Text="{Binding}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                                <Button Content="✕" Padding="4,1" FontSize="10" Click="RemoveBlockedApp_Click" Tag="{Binding}"/>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ListBox.ItemTemplate>
+                                                </ListBox>
+                                            </StackPanel>
+                                        </Border>
+
                                         <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnRunMode}" Appearance="Primary"
                                                    Click="RunMode_Click" HorizontalAlignment="Stretch" Margin="0,16,0,0"/>
 
@@ -216,6 +308,8 @@
                                             <Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnAddApp}" Click="AddApp_Click" Margin="0,0,8,8"/>
                                             <Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnAddUrl}" Click="AddUrl_Click" Margin="0,0,8,8"/>
                                             <Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnAddCloseApp}" Click="AddCloseApp_Click" Margin="0,0,8,8"/>
+                                            <Button Content="⏱️ + Bekle" Click="AddDelay_Click" Margin="0,0,8,8"/>
+                                            <Button Content="⚡ + Script" Click="AddScript_Click" Margin="0,0,8,8"/>
                                             <Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnMoveUp}" Click="MoveUp_Click" Margin="0,0,8,8"/>
                                             <Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnMoveDown}" Click="MoveDown_Click" Margin="0,0,8,8"/>
                                             <Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnDelete}" Click="DeleteMode_Click" Margin="0,0,8,8"/>
@@ -234,6 +328,11 @@
                                             <Button x:Name="BrowseTargetButton" Grid.Column="1" Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnBrowse}"
                                                     Click="BrowseTarget_Click" Margin="8,0,0,0"/>
                                         </Grid>
+
+                                        <StackPanel x:Name="DelayPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                                            <TextBlock Text="Bekleme Süresi (Milisaniye - Örn: 2000 = 2 sn):" Margin="0,0,0,4"/>
+                                            <TextBox Text="{Binding DelayMs, UpdateSourceTrigger=PropertyChanged}" LostFocus="Field_LostFocus"/>
+                                        </StackPanel>
 
                                         <StackPanel x:Name="ArgsPanel" Margin="0,12,0,0">
                                             <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblArgs}" Margin="0,0,0,4"/>
@@ -648,6 +747,43 @@
                 </Grid>
             </Border>
         </Grid>
+
+        <!-- ==================== 4. KOMUT PALETİ (CTRL + K) ==================== -->
+        <Border x:Name="CommandPaletteOverlay" Grid.RowSpan="2"
+                Visibility="Collapsed"
+                Background="#AA000000"
+                Panel.ZIndex="999">
+            <Border Width="450"
+                    VerticalAlignment="Top"
+                    Margin="0,80,0,0"
+                    Background="#1E1E1E"
+                    BorderBrush="#3F3F46"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="14">
+                <StackPanel>
+                    <TextBlock Text="🔍 Hızlı Mod Ara (Çıkmak için ESC)"
+                               Foreground="#A0A0A0"
+                               FontSize="12"
+                               Margin="0,0,0,8"/>
+                    <TextBox x:Name="CommandSearchBox"
+                             FontSize="15"
+                             Padding="8"
+                             Background="#2D2D30"
+                             Foreground="White"
+                             BorderThickness="0"
+                             TextChanged="CommandSearchBox_TextChanged"
+                             PreviewKeyDown="CommandSearchBox_PreviewKeyDown"/>
+                    <ListBox x:Name="CommandResultsList"
+                             MaxHeight="220"
+                             Margin="0,8,0,0"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Foreground="White"
+                             MouseDoubleClick="CommandResultsList_MouseDoubleClick"/>
+                </StackPanel>
+            </Border>
+        </Border>
 
     </Grid>
 </ui:FluentWindow>

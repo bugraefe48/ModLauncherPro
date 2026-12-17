@@ -8,15 +8,21 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<UseWPF>true</UseWPF>
 		<UseWindowsForms>true</UseWindowsForms>
+		<ApplicationIcon>Gemini_Generated_Image_noakcxnoakcxnoak.ico</ApplicationIcon>
 	</PropertyGroup>
 
 	<ItemGroup>
+		<PackageReference Include="AudioSwitcher.AudioApi.CoreAudio" Version="3.0.3" />
 		<PackageReference Include="WPF-UI" Version="4.3.0" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<Using Remove="System.Windows.Forms" />
 		<Using Remove="System.Drawing" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <Content Include="Gemini_Generated_Image_noakcxnoakcxnoak.ico" />
 	</ItemGroup>
 
 </Project>

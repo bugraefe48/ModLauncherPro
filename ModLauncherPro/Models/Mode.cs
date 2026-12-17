@@ -1,4 +1,6 @@
-﻿using System.Collections.ObjectModel;
+﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 
 namespace ModLauncherPro;
 
@@ -36,6 +38,13 @@ public class Mode : NotifyBase
     string hotkey = "";
     string color = "#3498DB";
 
+    // Yeni özelliklerin alanları
+    bool enablePomodoro;
+    int workMinutes = 25;
+    int breakMinutes = 5;
+    string? preferredAudioDeviceId;
+    string? powerPlanGuid;
+
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public string Name
@@ -57,4 +66,53 @@ public class Mode : NotifyBase
     }
 
     public ObservableCollection<ModeAction> Actions { get; set; } = new();
+
+    // --- Odaklanma & Engelleme ---
+    public bool EnablePomodoro
+    {
+        get => enablePomodoro;
+        set { enablePomodoro = value; OnPropertyChanged(); }
+    }
+
+    public int WorkMinutes
+    {
+        get => workMinutes;
+        set { workMinutes = value; OnPropertyChanged(); }
+    }
+
+    public int BreakMinutes
+    {
+        get => breakMinutes;
+        set { breakMinutes = value; OnPropertyChanged(); }
+    }
+
+    public ObservableCollection<string> BlockedProcesses { get; set; } = new();
+
+    // --- Donanım & Sistem ---
+    public string? PreferredAudioDeviceId
+    {
+        get => preferredAudioDeviceId;
+        set { preferredAudioDeviceId = value; OnPropertyChanged(); }
+    }
+
+    public string? PowerPlanGuid
+    {
+        get => powerPlanGuid;
+        set { powerPlanGuid = value; OnPropertyChanged(); }
+    }
+
+    bool setVolumeOnRun;
+    int targetVolume = 50;
+
+    public bool SetVolumeOnRun
+    {
+        get => setVolumeOnRun;
+        set { setVolumeOnRun = value; OnPropertyChanged(); }
+    }
+
+    public int TargetVolume
+    {
+        get => targetVolume;
+        set { targetVolume = value; OnPropertyChanged(); }
+    }
 }

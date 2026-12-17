@@ -7,7 +7,9 @@ public enum ActionType
 {
     App,        // Program aç
     Url,        // Web sitesi aç
-    CloseApp    // Çalışan programı kapat
+    CloseApp,   // Çalışan programı kapat
+    WaitDelay,  // Belirli bir süre bekle (Zincirleme modlar için)
+    RunScript   // PowerShell / CMD komutu çalıştır
 }
 
 public class ModeAction : NotifyBase
@@ -18,6 +20,7 @@ public class ModeAction : NotifyBase
     string arguments = "";
     string browserPath = "";
     bool forceClose;
+    int delayMs = 1000;
 
     public ActionType Type
     {
@@ -56,6 +59,12 @@ public class ModeAction : NotifyBase
         set { forceClose = value; OnPropertyChanged(); }
     }
 
+    public int DelayMs
+    {
+        get => delayMs;
+        set { delayMs = value; OnPropertyChanged(); OnPropertyChanged(nameof(DisplayName)); }
+    }
+
     public static string ProcessNameOf(string target) =>
         string.IsNullOrWhiteSpace(target) ? "" : Path.GetFileNameWithoutExtension(target.Trim());
 
@@ -64,6 +73,8 @@ public class ModeAction : NotifyBase
     {
         ActionType.Url => "🌐",
         ActionType.CloseApp => "⛔",
+        ActionType.WaitDelay => "⏱️",
+        ActionType.RunScript => "⚡",
         _ => "🖥️"
     };
 
@@ -79,6 +90,8 @@ public class ModeAction : NotifyBase
             {
                 ActionType.Url => string.IsNullOrWhiteSpace(Target) ? "Web Sitesi" : Target,
                 ActionType.CloseApp => "Kapat: " + ProcessNameOf(Target),
+                ActionType.WaitDelay => $"Bekle: {DelayMs} ms",
+                ActionType.RunScript => string.IsNullOrWhiteSpace(Target) ? "Script Çalıştır" : $"Script: {Target}",
                 _ => string.IsNullOrWhiteSpace(Target) ? "Uygulama" : ProcessNameOf(Target)
             };
         }

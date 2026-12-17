@@ -1,5 +1,9 @@
-﻿using System.Diagnostics;
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Media;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -18,6 +22,13 @@ public partial class MainWindow : FluentWindow
     readonly AppData data;
     readonly TrayService tray;
     readonly HotkeyService hotkeys;
+
+    // Yeni servisler ve odaklanma değişkenleri
+    readonly SystemAutomationService automationService = new();
+    readonly FocusAndProfileService focusService = new();
+    readonly DispatcherTimer blockerTimer;
+    Mode? activeMode;
+
     object? selected;
     bool exiting;
 
@@ -41,14 +52,13 @@ public partial class MainWindow : FluentWindow
 
         data = Storage.Load();
 
-        // HATA ÇÖZÜMÜ: Tema uygulama işlemi pencere tam olarak yüklendikten sonraya ertelendi
+        // Tema uygulama işlemi pencere tam olarak yüklendikten sonraya ertelendi
         Loaded += (_, _) => ThemeHelper.Apply(data.Settings.Theme, this);
 
         // Koleksiyon bağlantıları
         ModeTree.ItemsSource = data.Modes;
-
-        // YENİ RENK PALETİ BAĞLANTISI
         ColorPaletteControl.ItemsSource = ModeColors.All;
+        AudioDeviceComboBox.ItemsSource = automationService.GetPlaybackDevices();
 
         StartupList.ItemsSource = data.StartupActions;
         FavoritesGrid.ItemsSource = data.Favorites;
@@ -80,9 +90,31 @@ public partial class MainWindow : FluentWindow
             StopwatchDisplay.Text = stopwatch.Elapsed.ToString(@"hh\:mm\:ss\.f");
         };
 
+        // Dikkat dağıtıcı uygulama engelleyici (3 saniyede bir kontrol)
+        blockerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        blockerTimer.Tick += (_, _) =>
+        {
+            if (activeMode != null && activeMode.BlockedProcesses.Count > 0)
+                automationService.EnforceBlockedApps(activeMode.BlockedProcesses);
+        };
+        blockerTimer.Start();
+
+        // Pomodoro bildirim ve başlık güncellemeleri
+        focusService.OnTimerTick += (remaining, isBreak) =>
+        {
+            string status = isBreak ? "Mola" : "Odak";
+            Title = $"Mod Launcher Pro — [{status}: {remaining:mm\\:ss}]";
+        };
+
+        focusService.OnPhaseCompleted += (msg) =>
+        {
+            tray.Notify("🍅 Pomodoro", msg);
+        };
+
         System.Windows.Application.Current.SessionEnding += (_, _) => exiting = true;
         System.Windows.Application.Current.Exit += (_, _) =>
         {
+            focusService.EndCurrentSession();
             SystemControlService.SetScreenNightFilter(false);
             hotkeys.Dispose();
             tray.Dispose();
@@ -90,6 +122,180 @@ public partial class MainWindow : FluentWindow
 
         Closing += OnWindowClosing;
         ShowPanel(null);
+    }
+
+    // Uygulama açıldığında GitHub Releases üzerinden güncelleme kontrolü
+    protected override async void OnContentRendered(EventArgs e)
+    {
+        base.OnContentRendered(e);
+        await automationService.CheckForUpdatesAsync("2.0.0", "bugraefe48", "ModLauncher");
+    }
+
+    // ---------- Komut Paleti (Ctrl + K) ----------
+
+    void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.K && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            CommandPaletteOverlay.Visibility = CommandPaletteOverlay.Visibility == Visibility.Visible
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+
+            if (CommandPaletteOverlay.Visibility == Visibility.Visible)
+            {
+                CommandSearchBox.Text = "";
+                CommandSearchBox.Focus();
+                CommandResultsList.ItemsSource = data.Modes.Select(m => m.Name).ToList();
+                if (CommandResultsList.Items.Count > 0)
+                    CommandResultsList.SelectedIndex = 0;
+            }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && CommandPaletteOverlay.Visibility == Visibility.Visible)
+        {
+            CommandPaletteOverlay.Visibility = Visibility.Collapsed;
+            e.Handled = true;
+        }
+    }
+
+    void CommandSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        var query = CommandSearchBox.Text.Trim().ToLower();
+        var filtered = data.Modes
+            .Where(m => m.Name.ToLower().Contains(query))
+            .Select(m => m.Name)
+            .ToList();
+
+        CommandResultsList.ItemsSource = filtered;
+        if (filtered.Count > 0)
+            CommandResultsList.SelectedIndex = 0;
+    }
+
+    async void CommandSearchBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Down && CommandResultsList.Items.Count > 0)
+        {
+            CommandResultsList.SelectedIndex = Math.Min(CommandResultsList.SelectedIndex + 1, CommandResultsList.Items.Count - 1);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Up && CommandResultsList.Items.Count > 0)
+        {
+            CommandResultsList.SelectedIndex = Math.Max(CommandResultsList.SelectedIndex - 1, 0);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && CommandResultsList.SelectedItem is string selectedName)
+        {
+            e.Handled = true;
+            await RunSelectedFromPaletteAsync(selectedName);
+        }
+    }
+
+    async void CommandResultsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (CommandResultsList.SelectedItem is string selectedName)
+            await RunSelectedFromPaletteAsync(selectedName);
+    }
+
+    async Task RunSelectedFromPaletteAsync(string modeName)
+    {
+        var mode = data.Modes.FirstOrDefault(m => m.Name == modeName);
+        if (mode != null)
+        {
+            CommandPaletteOverlay.Visibility = Visibility.Collapsed;
+            await ExecuteModeFullAsync(mode);
+        }
+    }
+
+    // ---------- Merkezi Mod Çalıştırma (Otomasyon + Güç Planı + Pomodoro + Engelleme) ----------
+
+    async Task ExecuteModeFullAsync(Mode mode)
+    {
+        activeMode = mode;
+        await automationService.ExecuteModeActionsAsync(mode);
+        focusService.StartSession(mode);
+
+        if (!mode.EnablePomodoro)
+            Title = $"Mod Launcher Pro — [{mode.Name}]";
+    }
+
+    // ---------- JSON Profil Dışa / İçe Aktarma ----------
+
+    void ExportModes_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "JSON Dosyası (*.json)|*.json",
+            FileName = "ModLauncherPro_Modlar.json"
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        try
+        {
+            focusService.ExportProfiles(dialog.FileName, data.Modes);
+            MessageBox.Show("Modlar başarıyla dışa aktarıldı.", "Dışa Aktar", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Dışa aktarma hatası: {ex.Message}", "Hata", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    void ImportModes_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "JSON Dosyası (*.json)|*.json"
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        try
+        {
+            var imported = focusService.ImportProfiles(dialog.FileName);
+            foreach (var m in imported)
+            {
+                m.Id = Guid.NewGuid();
+                m.Name = UniqueName(m.Name);
+                data.Modes.Add(m);
+            }
+            Storage.Save(data);
+            hotkeys.RegisterAll(data.Modes);
+            MessageBox.Show($"{imported.Count} mod başarıyla içe aktarıldı.", "İçe Aktar", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"İçe aktarma hatası: {ex.Message}", "Hata", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    // ---------- Dikkat Dağıtıcı Engelleme Listesi ----------
+
+    void AddBlockedApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (selected is not Mode mode || string.IsNullOrWhiteSpace(BlockedAppInput.Text)) return;
+
+        var cleanName = ModeAction.ProcessNameOf(BlockedAppInput.Text);
+        if (!string.IsNullOrWhiteSpace(cleanName) && !mode.BlockedProcesses.Contains(cleanName))
+        {
+            mode.BlockedProcesses.Add(cleanName);
+            Storage.Save(data);
+        }
+        BlockedAppInput.Text = "";
+    }
+
+    void RemoveBlockedApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (selected is Mode mode && (sender as FrameworkElement)?.Tag is string appName)
+        {
+            mode.BlockedProcesses.Remove(appName);
+            Storage.Save(data);
+        }
+    }
+   
+
+    // <-- BUNU EKLE
+    void RefreshAudioDevices_Click(object sender, RoutedEventArgs e)
+    {
+        AudioDeviceComboBox.ItemsSource = automationService.GetPlaybackDevices();
     }
 
     // ---------- Karşılama Ekranı & Navigasyon ----------
@@ -425,7 +631,7 @@ public partial class MainWindow : FluentWindow
 
     static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
-    async void OnHotkeyPressed(Mode mode) => await tray.RunAsync(mode);
+    async void OnHotkeyPressed(Mode mode) => await ExecuteModeFullAsync(mode);
 
     void HotkeyBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
@@ -459,6 +665,15 @@ public partial class MainWindow : FluentWindow
 
     void SetHotkey(Mode mode, string text)
     {
+        // Kısayol çakışma kontrolü (diğer modlarla)
+        if (!string.IsNullOrWhiteSpace(text) && focusService.IsHotkeyConflicting(text, data.Modes, mode))
+        {
+            var conflict = data.Modes.FirstOrDefault(m => m.Id != mode.Id && m.Hotkey.Equals(text, StringComparison.OrdinalIgnoreCase));
+            MessageBox.Show($"\"{text}\" kısayolu zaten \"{conflict?.Name}\" modunda kullanılıyor!",
+                "Kısayol Çakışması", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         var old = mode.Hotkey;
         mode.Hotkey = text;
 
@@ -495,6 +710,7 @@ public partial class MainWindow : FluentWindow
     void ExitApp()
     {
         exiting = true;
+        focusService.EndCurrentSession();
         Storage.Save(data);
         System.Windows.Application.Current.Shutdown();
     }
@@ -533,14 +749,18 @@ public partial class MainWindow : FluentWindow
         }
         else if (item is ModeAction action)
         {
+            bool isApp = action.Type == ActionType.App;
             bool isUrl = action.Type == ActionType.Url;
             bool isClose = action.Type == ActionType.CloseApp;
+            bool isDelay = action.Type == ActionType.WaitDelay;
+            bool isScript = action.Type == ActionType.RunScript;
 
             ActionPanel.DataContext = action;
-            BrowseTargetButton.Visibility = Show(!isUrl);
-            ArgsPanel.Visibility = Show(!isUrl && !isClose);
+            BrowseTargetButton.Visibility = Show(!isUrl && !isDelay && !isScript);
+            ArgsPanel.Visibility = Show(isApp);
             BrowserPanel.Visibility = Show(isUrl);
             ForcePanel.Visibility = Show(isClose);
+            DelayPanel.Visibility = Show(isDelay);
 
             ActionPanel.Visibility = Visibility.Visible;
             EmptyText.Visibility = Visibility.Collapsed;
@@ -601,10 +821,8 @@ public partial class MainWindow : FluentWindow
         ShowPanel(null);
     }
 
-    // YENİ RENK SEÇİCİ PALET METODU
     void PaletteColor_Click(object sender, RoutedEventArgs e)
     {
-        // Button kelimesinin başına System.Windows.Controls. ekledik
         if (selected is Mode mode && sender is System.Windows.Controls.Button btn && btn.Tag is string hex)
         {
             mode.Color = hex;
@@ -670,6 +888,24 @@ public partial class MainWindow : FluentWindow
         SelectAction(mode, action);
     }
 
+    void AddDelay_Click(object sender, RoutedEventArgs e)
+    {
+        if (selected is not Mode mode) return;
+        var action = new ModeAction { Type = ActionType.WaitDelay, DelayMs = 2000 };
+        mode.Actions.Add(action);
+        Storage.Save(data);
+        SelectAction(mode, action);
+    }
+
+    void AddScript_Click(object sender, RoutedEventArgs e)
+    {
+        if (selected is not Mode mode) return;
+        var action = new ModeAction { Type = ActionType.RunScript, Target = "Write-Host 'Mod Baslatildi'" };
+        mode.Actions.Add(action);
+        Storage.Save(data);
+        SelectAction(mode, action);
+    }
+
     void BrowseTarget_Click(object sender, RoutedEventArgs e)
     {
         if (selected is not ModeAction action) return;
@@ -701,6 +937,20 @@ public partial class MainWindow : FluentWindow
     async void TestAction_Click(object sender, RoutedEventArgs e)
     {
         if (selected is not ModeAction action) return;
+
+        if (action.Type == ActionType.WaitDelay)
+        {
+            await Task.Delay(action.DelayMs > 0 ? action.DelayMs : 1000);
+            MessageBox.Show($"{action.DelayMs} ms bekleme tamamlandı.", "Test", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (action.Type == ActionType.RunScript)
+        {
+            automationService.RunPowerShellCommand(action.Target);
+            return;
+        }
+
         var error = await ModeRunner.TryExecuteAsync(action, data.Settings);
         if (error != null)
             MessageBox.Show(error, "Eylem çalışmadı", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -710,7 +960,7 @@ public partial class MainWindow : FluentWindow
 
     async void RunMode_Click(object sender, RoutedEventArgs e)
     {
-        if (selected is not Mode mode || mode.Actions.Count == 0) return;
+        if (selected is not Mode mode) return;
 
         if (data.Settings.ConfirmBeforeRun)
         {
@@ -718,8 +968,6 @@ public partial class MainWindow : FluentWindow
             if (answer != MessageBoxResult.Yes) return;
         }
 
-        var errors = await ModeRunner.RunAsync(mode, data.Settings);
-        if (errors.Count > 0)
-            MessageBox.Show(string.Join("\n", errors), "Hata", MessageBoxButton.OK, MessageBoxImage.Warning);
+        await ExecuteModeFullAsync(mode);
     }
 }
