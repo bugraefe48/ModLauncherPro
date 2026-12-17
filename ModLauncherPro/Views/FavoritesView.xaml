@@ -1,0 +1,64 @@
+<UserControl x:Class="ModLauncherPro.Views.FavoritesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:local="clr-namespace:ModLauncherPro">
+    <Grid DataContext="{x:Static local:Loc.Instance}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="220"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="{Binding FavoritesTitle}" Style="{StaticResource SectionHeaderStyle}"/>
+                <TextBlock Text="{Binding FavoritesDesc}" Style="{StaticResource MutedCaptionStyle}" Margin="0,4,0,0"/>
+            </StackPanel>
+            <ui:TextBox Grid.Column="1" x:Name="FavSearchBox" PlaceholderText="{Binding SearchPlaceholder}"
+                        Icon="{ui:SymbolIcon Search24}" VerticalAlignment="Center"
+                        TextChanged="FavSearchBox_TextChanged"/>
+        </Grid>
+
+        <WrapPanel Grid.Row="1" Margin="0,0,0,14">
+            <ui:Button Content="{Binding BtnAddApp}" Appearance="Primary" Icon="{ui:SymbolIcon Desktop24}" Click="AddFavApp_Click" Margin="0,0,8,6"/>
+            <ui:Button Content="{Binding BtnAddUrl}" Icon="{ui:SymbolIcon Globe24}" Click="AddFavUrl_Click" Margin="0,0,8,6"/>
+            <ui:TextBox x:Name="FavUrlInput" Width="280" PlaceholderText="https://..."
+                        KeyDown="FavUrlInput_KeyDown" Margin="0,0,0,6"/>
+        </WrapPanel>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="FavoritesGrid">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:ModeAction}">
+                        <ui:Card Width="210" Margin="0,0,12,12" Padding="14">
+                            <StackPanel>
+                                <Grid>
+                                    <TextBlock Text="{Binding Icon}" FontSize="24" VerticalAlignment="Center"/>
+                                    <ui:Button Icon="{ui:SymbolIcon Dismiss24}" HorizontalAlignment="Right" Padding="6,4"
+                                               Click="RemoveFavItem_Click" Tag="{Binding}"/>
+                                </Grid>
+                                <ui:TextBox Text="{Binding CustomName, UpdateSourceTrigger=PropertyChanged}"
+                                            FontWeight="SemiBold" Margin="0,10,0,4" LostFocus="Field_LostFocus"/>
+                                <TextBlock Text="{Binding Target}" Style="{StaticResource MutedCaptionStyle}"
+                                           FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,0,0,10"/>
+                                <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnOpen}"
+                                           Appearance="Primary" Icon="{ui:SymbolIcon Play24}"
+                                           HorizontalAlignment="Stretch" Click="LaunchFavItem_Click" Tag="{Binding}"/>
+                            </StackPanel>
+                        </ui:Card>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

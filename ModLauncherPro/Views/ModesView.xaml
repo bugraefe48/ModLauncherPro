@@ -1,0 +1,331 @@
+<UserControl x:Class="ModLauncherPro.Views.ModesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:local="clr-namespace:ModLauncherPro">
+    <Grid DataContext="{x:Static local:Loc.Instance}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="265"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- SOL: MOD ARAMA & AĞAÇ LİSTESİ -->
+        <Grid Grid.Column="0" Margin="0,0,14,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Text="{Binding ModesHeader}" Style="{StaticResource SectionHeaderStyle}" Margin="4,0,0,10"/>
+
+            <ui:TextBox Grid.Row="1" x:Name="ModeSearchBox" PlaceholderText="{Binding SearchPlaceholder}"
+                        Icon="{ui:SymbolIcon Search24}" Margin="0,0,0,8"
+                        TextChanged="ModeSearchBox_TextChanged"/>
+
+            <TreeView x:Name="ModeTree" Grid.Row="2" SelectedItemChanged="ModeTree_SelectedItemChanged">
+                <TreeView.Resources>
+                    <HierarchicalDataTemplate DataType="{x:Type local:Mode}" ItemsSource="{Binding Actions}">
+                        <StackPanel Orientation="Horizontal" Margin="2,3">
+                            <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{Binding Color}"/>
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </HierarchicalDataTemplate>
+                    <DataTemplate DataType="{x:Type local:ModeAction}">
+                        <StackPanel Orientation="Horizontal" Margin="2,2">
+                            <TextBlock Text="{Binding Icon}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </TreeView.Resources>
+            </TreeView>
+
+            <Grid Grid.Row="3" Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ui:Button Grid.Column="0" Content="{Binding BtnNewMode}" Appearance="Primary"
+                           Icon="{ui:SymbolIcon Add24}" Click="NewMode_Click" HorizontalAlignment="Stretch"/>
+                <ui:Button Grid.Column="1" ToolTip="{Binding BtnDuplicateMode}" Icon="{ui:SymbolIcon Copy24}"
+                           Click="DuplicateMode_Click" Margin="6,0,0,0"/>
+            </Grid>
+
+            <Grid Grid.Row="4" Margin="0,6,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <ui:Button Grid.Column="0" Content="{Binding BtnExport}" FontSize="12" Padding="6,6" Margin="0,0,3,0"
+                           HorizontalAlignment="Stretch" Click="ExportModes_Click"/>
+                <ui:Button Grid.Column="1" Content="{Binding BtnImport}" FontSize="12" Padding="6,6" Margin="3,0,0,0"
+                           HorizontalAlignment="Stretch" Click="ImportModes_Click"/>
+            </Grid>
+        </Grid>
+
+        <!-- SAĞ: MOD / EYLEM DÜZENLEYİCİ -->
+        <Grid Grid.Column="1" Margin="8,0,0,0">
+            <TextBlock x:Name="EmptyText" Text="{Binding EmptyModeHint}"
+                       Style="{StaticResource MutedCaptionStyle}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <Grid Margin="0,0,8,0">
+                    <!-- Mod Düzenleme -->
+                    <StackPanel x:Name="ModePanel" Visibility="Collapsed">
+                        <ui:Card Padding="16" Margin="0,0,0,12">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="14" Height="32" CornerRadius="4" Background="{Binding Color}"
+                                            VerticalAlignment="Bottom" Margin="0,0,10,2"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblModeName}"
+                                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <ui:TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" LostFocus="Field_LostFocus"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblColor}"
+                                           FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,6"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <ItemsControl x:Name="ColorPaletteControl" Grid.Column="0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type local:ModeColor}">
+                                                <Button Width="28" Height="28" Margin="0,0,6,6" Padding="0" Cursor="Hand"
+                                                        Click="PaletteColor_Click" Tag="{Binding Value}" ToolTip="{Binding Name}">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Grid>
+                                                                <Ellipse Fill="{Binding Value}" Stroke="{Binding Value}" StrokeThickness="1"/>
+                                                                <Ellipse Stroke="White" StrokeThickness="1.5" Margin="4" Opacity="0.45"/>
+                                                            </Grid>
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="8,0,0,0">
+                                        <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblCustomHex}"
+                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <ui:TextBox Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}"
+                                                    Width="90" MaxLength="7" LostFocus="Field_LostFocus"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblHotkey}"
+                                           FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,12,0,4"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBox x:Name="HotkeyBox" IsReadOnly="True"
+                                                Text="{Binding Hotkey, Mode=OneWay}"
+                                                PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
+                                    <ui:Button Grid.Column="1" Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnClear}"
+                                               Click="ClearHotkey_Click" Margin="8,0,0,0"/>
+                                </Grid>
+                                <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=HotkeyHint}"
+                                           FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </ui:Card>
+
+                        <!-- POMODORO & GÜÇ PLANI & ENGELLEME -->
+                        <ui:Card Padding="16" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblAutomationHeader}"
+                                           Style="{StaticResource CardTitleStyle}" Margin="0,0,0,10"/>
+
+                                <CheckBox Content="{Binding Source={x:Static local:Loc.Instance}, Path=ChkModePomodoro}"
+                                          IsChecked="{Binding EnablePomodoro, Mode=TwoWay}" Click="Field_LostFocus" Margin="0,0,0,6"/>
+                                <StackPanel Orientation="Horizontal" Margin="24,0,0,12">
+                                    <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblWorkMinutes}"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,6,0"/>
+                                    <ui:TextBox Text="{Binding WorkMinutes, UpdateSourceTrigger=PropertyChanged}" Width="56" Margin="0,0,14,0" LostFocus="Field_LostFocus"/>
+                                    <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblBreakMinutes}"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,6,0"/>
+                                    <ui:TextBox Text="{Binding BreakMinutes, UpdateSourceTrigger=PropertyChanged}" Width="56" LostFocus="Field_LostFocus"/>
+                                </StackPanel>
+
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblPowerPlan}"
+                                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding PowerPlanGuid, Mode=TwoWay}"
+                                                  HorizontalAlignment="Stretch" LostFocus="Field_LostFocus">
+                                            <ComboBoxItem Content="{Binding Source={x:Static local:Loc.Instance}, Path=PlanDefault}" Tag=""/>
+                                            <ComboBoxItem Content="{Binding Source={x:Static local:Loc.Instance}, Path=PlanHighPerf}" Tag="8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"/>
+                                            <ComboBoxItem Content="{Binding Source={x:Static local:Loc.Instance}, Path=PlanBalanced}" Tag="381b4222-f694-41f0-9685-ff5bb260df2e"/>
+                                            <ComboBoxItem Content="{Binding Source={x:Static local:Loc.Instance}, Path=PlanPowerSaver}" Tag="a1841308-3541-4fab-bc81-f71556f20b4a"/>
+                                        </ComboBox>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblAudioDevice}"
+                                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox x:Name="AudioDeviceComboBox" DisplayMemberPath="Name" SelectedValuePath="Id"
+                                                      HorizontalAlignment="Stretch"
+                                                      SelectedValue="{Binding PreferredAudioDeviceId, Mode=TwoWay}"
+                                                      LostFocus="Field_LostFocus"/>
+                                            <ui:Button Grid.Column="1" Icon="{ui:SymbolIcon ArrowSync24}"
+                                                       Margin="6,0,0,0" Click="RefreshAudioDevices_Click"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Grid>
+
+                                <CheckBox Content="{Binding Source={x:Static local:Loc.Instance}, Path=ChkSetVolume}"
+                                          IsChecked="{Binding SetVolumeOnRun, Mode=TwoWay}" Click="Field_LostFocus" Margin="0,0,0,4"/>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="46"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Slider Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1"
+                                            Value="{Binding TargetVolume, Mode=TwoWay}" LostFocus="Field_LostFocus"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding TargetVolume, StringFormat={}{0}%}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                </Grid>
+
+                                <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblBlockedApps}"
+                                           FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBox x:Name="BlockedAppInput"
+                                                PlaceholderText="{Binding Source={x:Static local:Loc.Instance}, Path=LblBlockedPlaceholder}"
+                                                KeyDown="BlockedAppInput_KeyDown"/>
+                                    <ui:Button Grid.Column="1" Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnAddShort}"
+                                               Margin="6,0,0,0" Click="AddBlockedApp_Click"/>
+                                </Grid>
+                                <ListBox ItemsSource="{Binding BlockedProcesses}" MaxHeight="96" Background="Transparent" BorderThickness="0">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="🚫 " VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <ui:Button Icon="{ui:SymbolIcon Dismiss24}" Padding="4,2" FontSize="10"
+                                                           Click="RemoveBlockedApp_Click" Tag="{Binding}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </ui:Card>
+
+                        <!-- ÇALIŞTIRMA & AKSİYON BUTONLARI -->
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ui:Button Grid.Column="0" Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnRunMode}"
+                                       Appearance="Primary" Icon="{ui:SymbolIcon Play24}"
+                                       Click="RunMode_Click" HorizontalAlignment="Stretch" Height="40"/>
+                            <ui:Button Grid.Column="1" x:Name="StopModeButton"
+                                       Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnStopMode}"
+                                       Appearance="Danger" Icon="{ui:SymbolIcon Stop24}"
+                                       Click="StopMode_Click" Margin="8,0,0,0" Height="40" Visibility="Collapsed"/>
+                        </Grid>
+
+                        <WrapPanel>
+                            <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnAddApp}" Icon="{ui:SymbolIcon Desktop24}" Click="AddApp_Click" Margin="0,0,8,8"/>
+                            <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnAddUrl}" Icon="{ui:SymbolIcon Globe24}" Click="AddUrl_Click" Margin="0,0,8,8"/>
+                            <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnAddCloseApp}" Icon="{ui:SymbolIcon Dismiss24}" Click="AddCloseApp_Click" Margin="0,0,8,8"/>
+                            <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnAddDelay}" Icon="{ui:SymbolIcon Timer24}" Click="AddDelay_Click" Margin="0,0,8,8"/>
+                            <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnAddScript}" Icon="{ui:SymbolIcon Flash24}" Click="AddScript_Click" Margin="0,0,8,8"/>
+                            <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnMoveUp}" Icon="{ui:SymbolIcon ArrowUp24}" Click="MoveUp_Click" Margin="0,0,8,8"/>
+                            <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnMoveDown}" Icon="{ui:SymbolIcon ArrowDown24}" Click="MoveDown_Click" Margin="0,0,8,8"/>
+                            <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnDelete}" Icon="{ui:SymbolIcon Delete24}" Appearance="Danger" Click="DeleteMode_Click" Margin="0,0,8,8"/>
+                        </WrapPanel>
+                    </StackPanel>
+
+                    <!-- Eylem Düzenleme -->
+                    <ui:Card x:Name="ActionPanel" Visibility="Collapsed" Padding="18">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblTarget}"
+                                       FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBox Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" LostFocus="Field_LostFocus"/>
+                                <ui:Button x:Name="BrowseTargetButton" Grid.Column="1" Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnBrowse}"
+                                           Click="BrowseTarget_Click" Margin="8,0,0,0"/>
+                            </Grid>
+
+                            <StackPanel x:Name="DelayPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                                <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblDelayMs}"
+                                           FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
+                                <ui:TextBox Text="{Binding DelayMs, UpdateSourceTrigger=PropertyChanged}" LostFocus="Field_LostFocus"/>
+                            </StackPanel>
+
+                            <StackPanel x:Name="ArgsPanel" Margin="0,12,0,0">
+                                <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblArgs}"
+                                           FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
+                                <ui:TextBox Text="{Binding Arguments, UpdateSourceTrigger=PropertyChanged}" LostFocus="Field_LostFocus"/>
+                            </StackPanel>
+
+                            <StackPanel x:Name="BrowserPanel" Margin="0,12,0,0">
+                                <TextBlock Text="{Binding Source={x:Static local:Loc.Instance}, Path=LblBrowser}"
+                                           FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBox Text="{Binding BrowserPath, UpdateSourceTrigger=PropertyChanged}" LostFocus="Field_LostFocus"/>
+                                    <ui:Button Grid.Column="1" Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnBrowse}"
+                                               Click="BrowseBrowser_Click" Margin="8,0,0,0"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <StackPanel x:Name="ForcePanel" Margin="0,12,0,0">
+                                <CheckBox Content="{Binding Source={x:Static local:Loc.Instance}, Path=ChkForceClose}"
+                                          IsChecked="{Binding ForceClose, Mode=TwoWay}" Click="Field_LostFocus"/>
+                            </StackPanel>
+
+                            <WrapPanel Margin="0,16,0,0">
+                                <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnTestAction}" Appearance="Primary" Icon="{ui:SymbolIcon Play24}" Click="TestAction_Click" Margin="0,0,8,8"/>
+                                <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnMoveUp}" Icon="{ui:SymbolIcon ArrowUp24}" Click="MoveUp_Click" Margin="0,0,8,8"/>
+                                <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnMoveDown}" Icon="{ui:SymbolIcon ArrowDown24}" Click="MoveDown_Click" Margin="0,0,8,8"/>
+                                <ui:Button Content="{Binding Source={x:Static local:Loc.Instance}, Path=BtnDelete}" Appearance="Danger" Icon="{ui:SymbolIcon Delete24}" Click="DeleteAction_Click" Margin="0,0,8,8"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </ui:Card>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

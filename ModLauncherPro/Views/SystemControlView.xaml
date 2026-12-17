@@ -1,0 +1,87 @@
+<UserControl x:Class="ModLauncherPro.Views.SystemControlView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:local="clr-namespace:ModLauncherPro">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{x:Static local:Loc.Instance}">
+        <StackPanel Margin="0,0,8,0">
+            <TextBlock Text="{Binding SysControlTitle}" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,16"/>
+
+            <!-- Ses Kontrol Kartı -->
+            <ui:Card Padding="18" Margin="0,0,0,12">
+                <StackPanel>
+                    <Grid Margin="0,0,0,10">
+                        <TextBlock Text="{Binding SysVolume}" Style="{StaticResource CardTitleStyle}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock x:Name="MuteStatusText" Text="" Style="{StaticResource MutedCaptionStyle}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="VolumePercentText" Text="50%" FontWeight="Bold" FontSize="15"/>
+                        </StackPanel>
+                    </Grid>
+                    <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" ValueChanged="VolumeSlider_ValueChanged"/>
+                    <ui:Button Content="{Binding BtnMute}" Icon="{ui:SymbolIcon Speaker224}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="MuteVolume_Click"/>
+                </StackPanel>
+            </ui:Card>
+
+            <!-- Tek Tık Güç Planı Kartı -->
+            <ui:Card Padding="18" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="{Binding SysPowerPlan}" Style="{StaticResource CardTitleStyle}" Margin="0,0,0,12"/>
+                    <WrapPanel>
+                        <ui:Button Content="{Binding PlanHighPerf}" Appearance="Primary" Icon="{ui:SymbolIcon Flash24}"
+                                   Margin="0,0,8,6" Tag="8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c" Click="PowerPlan_Click"/>
+                        <ui:Button Content="{Binding PlanBalanced}" Icon="{ui:SymbolIcon Power24}"
+                                   Margin="0,0,8,6" Tag="381b4222-f694-41f0-9685-ff5bb260df2e" Click="PowerPlan_Click"/>
+                        <ui:Button Content="{Binding PlanPowerSaver}" Icon="{ui:SymbolIcon WeatherMoon24}"
+                                   Margin="0,0,0,6" Tag="a1841308-3541-4fab-bc81-f71556f20b4a" Click="PowerPlan_Click"/>
+                    </WrapPanel>
+                </StackPanel>
+            </ui:Card>
+
+            <!-- Wi-Fi & Bluetooth Kartları -->
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <ui:Card Grid.Column="0" Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="{Binding SysWifi}" Style="{StaticResource CardTitleStyle}" Margin="0,0,0,12"/>
+                        <WrapPanel>
+                            <ui:Button Content="{Binding BtnEnable}" Appearance="Primary" Icon="{ui:SymbolIcon Wifi124}" Margin="0,0,8,6" Click="WifiOn_Click"/>
+                            <ui:Button Content="{Binding BtnDisable}" Margin="0,0,8,6" Click="WifiOff_Click"/>
+                            <ui:Button Content="{Binding BtnOpenWinSettings}" Margin="0,0,0,6" Click="WifiSettings_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </ui:Card>
+
+                <ui:Card Grid.Column="2" Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="{Binding SysBluetooth}" Style="{StaticResource CardTitleStyle}" Margin="0,0,0,12"/>
+                        <WrapPanel>
+                            <ui:Button Content="{Binding BtnEnable}" Appearance="Primary" Icon="{ui:SymbolIcon Bluetooth24}" Margin="0,0,8,6" Click="BluetoothOn_Click"/>
+                            <ui:Button Content="{Binding BtnOpenWinSettings}" Margin="0,0,0,6" Click="BluetoothSettings_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </ui:Card>
+            </Grid>
+
+            <!-- Gece Işığı & Göz Koruma Kartı -->
+            <ui:Card Padding="18">
+                <StackPanel>
+                    <Grid Margin="0,0,0,10">
+                        <TextBlock Text="{Binding SysNightLight}" Style="{StaticResource CardTitleStyle}"/>
+                        <TextBlock x:Name="NightFilterPercentText" Text="25%" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                    </Grid>
+                    <CheckBox x:Name="NightFilterCheck" Content="{Binding ChkScreenDimmer}"
+                              Checked="NightFilter_Changed" Unchecked="NightFilter_Changed" Margin="0,0,0,10"/>
+                    <Slider x:Name="NightFilterSlider" Minimum="0.1" Maximum="0.6" Value="0.25"
+                            ValueChanged="NightFilterSlider_ValueChanged" Margin="0,0,0,12"/>
+                    <ui:Button Content="{Binding BtnNightSettings}" Icon="{ui:SymbolIcon WeatherMoon24}"
+                               HorizontalAlignment="Left" Click="NightLightSettings_Click"/>
+                </StackPanel>
+            </ui:Card>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
