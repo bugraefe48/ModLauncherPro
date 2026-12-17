@@ -1,5 +1,4 @@
 ﻿using System.IO;
-using System.Text.Json;
 using System.Windows;
 using Wpf.Ui.Controls;
 
@@ -25,7 +24,7 @@ public partial class SettingsWindow : FluentWindow
         LanguageBox.SelectedIndex = (int)settings.Language;
         ThemeBox.SelectedIndex = (int)settings.Theme;
 
-        browsers.Add(new BrowserInfo("Windows Default", ""));
+        browsers.Add(new BrowserInfo(Loc.Instance.T("Windows Varsayılanı", "Windows Default"), ""));
         browsers.AddRange(BrowserFinder.Find());
 
         var saved = settings.DefaultBrowserPath;
@@ -47,7 +46,7 @@ public partial class SettingsWindow : FluentWindow
     }
 
     static BrowserInfo CustomBrowser(string path) =>
-        new("Custom: " + Path.GetFileName(path), path);
+        new(Loc.Instance.T("Özel: ", "Custom: ") + Path.GetFileName(path), path);
 
     void RefreshBrowsers()
     {
@@ -81,7 +80,7 @@ public partial class SettingsWindow : FluentWindow
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Select Browser",
+            Title = Loc.Instance.T("Tarayıcı Seç", "Select Browser"),
             Filter = "Applications (*.exe)|*.exe"
         };
         if (dialog.ShowDialog() != true) return;
@@ -133,19 +132,21 @@ public partial class SettingsWindow : FluentWindow
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Filter = "JSON (*.json)|*.json",
-            FileName = "modes.json"
+            FileName = "ModLauncherPro_Modlar.json"
         };
         if (dialog.ShowDialog() != true) return;
 
         try
         {
             Storage.Export(dialog.FileName, data.Modes);
-            System.Windows.MessageBox.Show("Exported!", "Mod Launcher",
+            System.Windows.MessageBox.Show(
+                Loc.Instance.T("Modlar başarıyla dışa aktarıldı.", "Exported successfully!"),
+                "Mod Launcher Pro",
                 System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show(ex.Message, "Error",
+            System.Windows.MessageBox.Show(ex.Message, Loc.Instance.T("Hata", "Error"),
                 System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
         }
     }
@@ -167,12 +168,14 @@ public partial class SettingsWindow : FluentWindow
                 data.Modes.Add(mode);
             }
             onModesChanged();
-            System.Windows.MessageBox.Show($"{imported.Count} modes imported.", "Mod Launcher",
+            System.Windows.MessageBox.Show(
+                Loc.Instance.T($"{imported.Count} mod içe aktarıldı.", $"{imported.Count} modes imported."),
+                "Mod Launcher Pro",
                 System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show(ex.Message, "Error",
+            System.Windows.MessageBox.Show(ex.Message, Loc.Instance.T("Hata", "Error"),
                 System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
         }
     }
