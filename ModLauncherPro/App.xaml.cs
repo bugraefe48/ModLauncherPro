@@ -46,13 +46,30 @@ public partial class App : Application
 
         var listener = new Thread(() =>
         {
-            while (evt.WaitOne())
+            while (true)
             {
-                try { Dispatcher.Invoke(() => window.ShowWindow()); }
+                try
+                {
+                    if (!evt.WaitOne()) break;
+                    Dispatcher.Invoke(() => window.ShowWindow());
+                }
+                catch (ObjectDisposedException) { return; }
                 catch (Exception) { return; }
             }
         })
         { IsBackground = true };
         listener.Start();
+
+        Exit += (_, _) =>
+        {
+            showEvent?.Dispose();
+            showEvent = null;
+            if (mutex != null)
+            {
+                try { mutex.ReleaseMutex(); } catch { }
+                mutex.Dispose();
+                mutex = null;
+            }
+        };
     }
 }

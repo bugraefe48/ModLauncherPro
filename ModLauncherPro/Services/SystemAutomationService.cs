@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -14,108 +13,38 @@ public record AudioDeviceOption(string Id, string Name);
 
 public class SystemAutomationService
 {
-    // 1. Mod Aksiyonlarını Sırayla Çalıştır (Uygulama, URL, Kapatma, Bekleme, Script)
-    public async Task ExecuteModeActionsAsync(Mode mode)
+    // 1. Tek Merkezden Mod Çalıştırma: Tüm Aksiyonlar + Güç Planı + Ses Cihazı + Ses Seviyesi
+    public async Task<List<string>> ExecuteModeAsync(Mode mode, AppSettings settings)
     {
-        foreach (var action in mode.Actions)
-        {
-            try
-            {
-                switch (action.Type)
-                {
-                    case ActionType.App:
-                        if (!string.IsNullOrWhiteSpace(action.Target))
-                        {
-                            Process.Start(new ProcessStartInfo
-                            {
-                                FileName = action.Target,
-                                Arguments = action.Arguments,
-                                UseShellExecute = true
-                            });
-                        }
-                        break;
+        var errors = await ModeRunner.RunActionsAsync(mode.Actions, settings);
 
-                    case ActionType.Url:
-                        if (!string.IsNullOrWhiteSpace(action.Target))
-                        {
-                            if (!string.IsNullOrWhiteSpace(action.BrowserPath))
-                            {
-                                Process.Start(new ProcessStartInfo
-                                {
-                                    FileName = action.BrowserPath,
-                                    Arguments = action.Target,
-                                    UseShellExecute = true
-                                });
-                            }
-                            else
-                            {
-                                Process.Start(new ProcessStartInfo(action.Target) { UseShellExecute = true });
-                            }
-                        }
-                        break;
-
-                    case ActionType.CloseApp:
-                        var procName = ModeAction.ProcessNameOf(action.Target);
-                        if (!string.IsNullOrWhiteSpace(procName))
-                        {
-                            foreach (var proc in Process.GetProcessesByName(procName))
-                            {
-                                try
-                                {
-                                    if (action.ForceClose)
-                                        proc.Kill();
-                                    else
-                                        proc.CloseMainWindow();
-                                }
-                                catch { }
-                            }
-                        }
-                        break;
-
-                    case ActionType.WaitDelay:
-                        await Task.Delay(action.DelayMs > 0 ? action.DelayMs : 1000);
-                        break;
-
-                    case ActionType.RunScript:
-                        if (!string.IsNullOrWhiteSpace(action.Target))
-                            RunPowerShellCommand(action.Target);
-                        break;
-                }
-            }
-            catch { /* Tek bir aksiyon hata verirse diğerleri çalışmaya devam etsin */ }
-        }
-
-        // Güç planı tanımlıysa uygula
         if (!string.IsNullOrWhiteSpace(mode.PowerPlanGuid))
         {
-            SetPowerPlan(mode.PowerPlanGuid);
+            try { SetPowerPlan(mode.PowerPlanGuid); }
+            catch (Exception ex) { errors.Add($"Güç Planı: {ex.Message}"); }
         }
 
-        // Ses çıkış cihazı tanımlıysa değiştir
         if (!string.IsNullOrWhiteSpace(mode.PreferredAudioDeviceId))
         {
-            SetDefaultAudioDevice(mode.PreferredAudioDeviceId);
+            try { SetDefaultAudioDevice(mode.PreferredAudioDeviceId); }
+            catch (Exception ex) { errors.Add($"Ses Cihazı: {ex.Message}"); }
         }
 
-        // Moda özel ses seviyesi aktifse uygula
         if (mode.SetVolumeOnRun)
         {
-            SystemControlService.SetMasterVolume(mode.TargetVolume);
+            try { SystemControlService.SetMasterVolume(mode.TargetVolume); }
+            catch (Exception ex) { errors.Add($"Ses Seviyesi: {ex.Message}"); }
         }
+
+        return errors;
     }
 
+    public Task ExecuteModeActionsAsync(Mode mode) =>
+        ExecuteModeAsync(mode, new AppSettings());
+
     // 2. PowerShell Komutu Çalıştırma
-    public void RunPowerShellCommand(string command)
-    {
-        var psi = new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -Command \"{command}\"",
-            CreateNoWindow = true,
-            UseShellExecute = false
-        };
-        Process.Start(psi);
-    }
+    public void RunPowerShellCommand(string command) =>
+        ModeRunner.RunPowerShell(command);
 
     // 3. Windows Güç Planı Değiştirme
     // Dengeli: 381b4222-f694-41f0-9685-ff5bb260df2e
@@ -123,14 +52,14 @@ public class SystemAutomationService
     // Güç Tasarrufu: a1841308-3541-4fab-bc81-f71556f20b4a
     public void SetPowerPlan(string planGuid)
     {
-        var psi = new ProcessStartInfo
+        if (!Guid.TryParse(planGuid, out var validGuid)) return;
+        using var proc = Process.Start(new ProcessStartInfo
         {
             FileName = "powercfg",
-            Arguments = $"/setactive {planGuid}",
+            Arguments = $"/setactive {validGuid}",
             CreateNoWindow = true,
             UseShellExecute = false
-        };
-        Process.Start(psi);
+        });
     }
 
     // 4. Dikkat Dağıtıcı Uygulama Engelleyici
@@ -143,9 +72,18 @@ public class SystemAutomationService
             var cleanName = ModeAction.ProcessNameOf(appName);
             if (string.IsNullOrWhiteSpace(cleanName)) continue;
 
-            foreach (var proc in Process.GetProcessesByName(cleanName))
+            var processes = Process.GetProcessesByName(cleanName);
+            try
             {
-                try { proc.Kill(); } catch { }
+                foreach (var proc in processes)
+                {
+                    try { proc.Kill(); } catch { }
+                }
+            }
+            finally
+            {
+                foreach (var proc in processes)
+                    proc.Dispose();
             }
         }
     }
@@ -155,7 +93,7 @@ public class SystemAutomationService
     {
         try
         {
-            using var client = new HttpClient();
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
             client.DefaultRequestHeaders.Add("User-Agent", "ModLauncherPro-Updater");
 
             var url = $"https://api.github.com/repos/{repoOwner}/{repoName}/releases/latest";
@@ -165,7 +103,10 @@ public class SystemAutomationService
             var latestTag = doc.RootElement.GetProperty("tag_name").GetString()?.TrimStart('v');
             var releaseUrl = doc.RootElement.GetProperty("html_url").GetString();
 
-            if (!string.IsNullOrEmpty(latestTag) && latestTag != currentVersion)
+            if (!string.IsNullOrEmpty(latestTag) &&
+                Version.TryParse(latestTag, out var latestVer) &&
+                Version.TryParse(currentVersion, out var curVer) &&
+                latestVer > curVer)
             {
                 var result = MessageBox.Show(
                     $"Yeni bir sürüm mevcut (v{latestTag})! GitHub sayfasına gidip indirmek ister misiniz?",
@@ -175,7 +116,7 @@ public class SystemAutomationService
 
                 if (result == MessageBoxResult.Yes && !string.IsNullOrEmpty(releaseUrl))
                 {
-                    Process.Start(new ProcessStartInfo(releaseUrl) { UseShellExecute = true });
+                    using var proc = Process.Start(new ProcessStartInfo(releaseUrl) { UseShellExecute = true });
                 }
             }
         }
@@ -185,10 +126,14 @@ public class SystemAutomationService
     // 6. Aktif Ses Çıkış Cihazlarını Listele
     public List<AudioDeviceOption> GetPlaybackDevices()
     {
-        var list = new List<AudioDeviceOption> { new("", "Değiştirme (Varsayılan)") };
+        bool en = !Loc.Instance.IsTurkish;
+        var list = new List<AudioDeviceOption>
+        {
+            new("", en ? "Do not change (Default)" : "Değiştirme (Varsayılan)")
+        };
         try
         {
-            var controller = new CoreAudioController();
+            using var controller = new CoreAudioController();
             var devices = controller.GetPlaybackDevices(AudioSwitcher.AudioApi.DeviceState.Active);
             foreach (var d in devices)
             {
@@ -202,13 +147,9 @@ public class SystemAutomationService
     // 7. Varsayılan Ses Çıkış Cihazını Değiştir
     public void SetDefaultAudioDevice(string deviceId)
     {
-        try
-        {
-            if (!Guid.TryParse(deviceId, out var guid)) return;
-            var controller = new CoreAudioController();
-            var device = controller.GetDevice(guid);
-            device?.SetAsDefault();
-        }
-        catch { }
+        if (!Guid.TryParse(deviceId, out var guid)) return;
+        using var controller = new CoreAudioController();
+        var device = controller.GetDevice(guid);
+        device?.SetAsDefault();
     }
 }

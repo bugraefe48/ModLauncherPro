@@ -1,6 +1,5 @@
 ﻿using System.Collections.ObjectModel;
 using System.Text.Json.Serialization;
-using Microsoft.VisualBasic.Logging;
 
 namespace ModLauncherPro;
 

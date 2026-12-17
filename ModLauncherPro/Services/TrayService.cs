@@ -6,12 +6,24 @@ public class TrayService : IDisposable
     readonly AppData data;
     readonly Action showWindow;
     readonly Action exitApp;
+    readonly Func<Mode, Task> onRunMode;
+    readonly Action? onStopMode;
+    readonly Func<string?>? getActiveModeName;
 
-    public TrayService(AppData data, Action showWindow, Action exitApp)
+    public TrayService(
+        AppData data,
+        Action showWindow,
+        Action exitApp,
+        Func<Mode, Task>? onRunMode = null,
+        Action? onStopMode = null,
+        Func<string?>? getActiveModeName = null)
     {
         this.data = data;
         this.showWindow = showWindow;
         this.exitApp = exitApp;
+        this.onRunMode = onRunMode ?? (mode => RunFallbackAsync(mode));
+        this.onStopMode = onStopMode;
+        this.getActiveModeName = getActiveModeName;
 
         var menu = new System.Windows.Forms.ContextMenuStrip();
         menu.Opening += (_, _) => BuildMenu(menu);
@@ -37,6 +49,14 @@ public class TrayService : IDisposable
         bool en = Loc.Instance.CurrentLanguage == AppLanguage.English;
         menu.Items.Clear();
         menu.Items.Add(en ? "Open Mod Launcher" : "Mod Launcher'ı Aç", null, (_, _) => showWindow());
+
+        var activeName = getActiveModeName?.Invoke();
+        if (!string.IsNullOrWhiteSpace(activeName) && onStopMode != null)
+        {
+            var label = en ? $"⏹ Stop Active: {activeName}" : $"⏹ Aktif Modu Durdur: {activeName}";
+            menu.Items.Add(label, null, (_, _) => onStopMode());
+        }
+
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
 
         if (data.Modes.Count == 0)
@@ -47,14 +67,14 @@ public class TrayService : IDisposable
 
         foreach (var mode in data.Modes.ToList())
         {
-            menu.Items.Add("▶ " + mode.Name, null, async (_, _) => await RunAsync(mode));
+            menu.Items.Add("▶ " + mode.Name, null, async (_, _) => await onRunMode(mode));
         }
 
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         menu.Items.Add(en ? "Exit" : "Çıkış", null, (_, _) => exitApp());
     }
 
-    public async Task RunAsync(Mode mode)
+    async Task RunFallbackAsync(Mode mode)
     {
         var errors = await ModeRunner.RunAsync(mode, data.Settings);
         if (errors.Count > 0)

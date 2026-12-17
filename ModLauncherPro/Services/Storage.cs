@@ -7,12 +7,12 @@ namespace ModLauncherPro;
 
 public static class Storage
 {
-    static readonly string Folder = Path.Combine(
+    public static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ModLauncherPro");
 
     public static readonly string FilePath = Path.Combine(Folder, "data.json");
 
-    static readonly JsonSerializerOptions Options = new()
+    public static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter() }
@@ -62,9 +62,25 @@ public static class Storage
 
     public static List<Mode> Import(string path)
     {
-        var json = File.ReadAllText(path);
-        var imported = JsonSerializer.Deserialize<AppData>(json, Options);
-        return imported == null ? new List<Mode>() : Sanitize(imported).Modes.ToList();
+        var json = File.ReadAllText(path).Trim();
+        if (string.IsNullOrWhiteSpace(json))
+            return new List<Mode>();
+
+        List<Mode> modes;
+        if (json.StartsWith('['))
+        {
+            modes = JsonSerializer.Deserialize<List<Mode>>(json, Options) ?? new List<Mode>();
+        }
+        else
+        {
+            var imported = JsonSerializer.Deserialize<AppData>(json, Options);
+            modes = imported?.Modes?.ToList() ?? new List<Mode>();
+        }
+
+        foreach (var mode in modes)
+            SanitizeMode(mode);
+
+        return modes;
     }
 
     static AppData Sanitize(AppData data)
@@ -76,8 +92,21 @@ public static class Storage
         data.TodoItems ??= new ObservableCollection<TodoItem>();
         data.CalendarEvents ??= new ObservableCollection<CalendarEvent>();
 
+        foreach (var mode in data.Modes)
+            SanitizeMode(mode);
+
         Loc.Instance.CurrentLanguage = data.Settings.Language;
         return data;
+    }
+
+    static void SanitizeMode(Mode mode)
+    {
+        mode.Actions ??= new ObservableCollection<ModeAction>();
+        mode.BlockedProcesses ??= new ObservableCollection<string>();
+        mode.Hotkey ??= "";
+        mode.Name ??= "";
+        if (string.IsNullOrWhiteSpace(mode.Color))
+            mode.Color = "#3498DB";
     }
 
     static AppData CreateDefault() => new()

@@ -8,7 +8,6 @@ namespace ModLauncherPro;
 
 public static class SystemControlService
 {
-    // Windows CoreAudio COM arayüzleri ile doğrudan ana ses seviyesini kontrol eder
     [ComImport]
     [Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
     class MMDeviceEnumeratorComObject { }
@@ -46,52 +45,75 @@ public static class SystemControlService
         int GetMute(out bool pbMute);
     }
 
-    static IAudioEndpointVolume? GetVolumeObject()
+    static T WithEndpointVolume<T>(Func<IAudioEndpointVolume, T> action, T fallback)
     {
+        IMMDeviceEnumerator? enumerator = null;
+        IMMDevice? device = null;
+        IAudioEndpointVolume? vol = null;
         try
         {
-            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
-            enumerator.GetDefaultAudioEndpoint(0, 1, out IMMDevice device);
+            enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+            if (enumerator.GetDefaultAudioEndpoint(0, 1, out device) != 0 || device == null)
+                return fallback;
+
             Guid iid = typeof(IAudioEndpointVolume).GUID;
-            device.Activate(ref iid, 23, IntPtr.Zero, out object vol);
-            return (IAudioEndpointVolume)vol;
+            if (device.Activate(ref iid, 23, IntPtr.Zero, out object volObj) != 0 || volObj is not IAudioEndpointVolume endpoint)
+                return fallback;
+
+            vol = endpoint;
+            return action(vol);
         }
-        catch { return null; }
+        catch
+        {
+            return fallback;
+        }
+        finally
+        {
+            if (vol != null && Marshal.IsComObject(vol)) Marshal.ReleaseComObject(vol);
+            if (device != null && Marshal.IsComObject(device)) Marshal.ReleaseComObject(device);
+            if (enumerator != null && Marshal.IsComObject(enumerator)) Marshal.ReleaseComObject(enumerator);
+        }
     }
 
-    public static double GetMasterVolume()
-    {
-        var vol = GetVolumeObject();
-        if (vol == null) return 50;
-        vol.GetMasterVolumeLevelScalar(out float level);
-        return Math.Round(level * 100);
-    }
+    public static double GetMasterVolume() =>
+        WithEndpointVolume(vol =>
+        {
+            vol.GetMasterVolumeLevelScalar(out float level);
+            return Math.Round(level * 100);
+        }, 50.0);
 
-    public static void SetMasterVolume(double percent)
-    {
-        var vol = GetVolumeObject();
-        if (vol == null) return;
-        float scalar = (float)Math.Clamp(percent / 100.0, 0.0, 1.0);
-        Guid guid = Guid.Empty;
-        vol.SetMasterVolumeLevelScalar(scalar, ref guid);
-    }
+    public static void SetMasterVolume(double percent) =>
+        WithEndpointVolume(vol =>
+        {
+            float scalar = (float)Math.Clamp(percent / 100.0, 0.0, 1.0);
+            Guid guid = Guid.Empty;
+            vol.SetMasterVolumeLevelScalar(scalar, ref guid);
+            return true;
+        }, false);
 
-    public static void ToggleMute()
-    {
-        var vol = GetVolumeObject();
-        if (vol == null) return;
-        vol.GetMute(out bool muted);
-        Guid guid = Guid.Empty;
-        vol.SetMute(!muted, ref guid);
-    }
+    public static bool IsMuted() =>
+        WithEndpointVolume(vol =>
+        {
+            vol.GetMute(out bool muted);
+            return muted;
+        }, false);
 
-    // Wi-Fi Adaptörünü Aç / Kapat
+    public static bool ToggleMute() =>
+        WithEndpointVolume(vol =>
+        {
+            vol.GetMute(out bool muted);
+            Guid guid = Guid.Empty;
+            bool next = !muted;
+            vol.SetMute(next, ref guid);
+            return next;
+        }, false);
+
     public static void SetWifiEnabled(bool enabled)
     {
         try
         {
             string state = enabled ? "enabled" : "disabled";
-            Process.Start(new ProcessStartInfo
+            using var proc = Process.Start(new ProcessStartInfo
             {
                 FileName = "netsh",
                 Arguments = $"interface set interface \"Wi-Fi\" {state}",
@@ -106,37 +128,34 @@ public static class SystemControlService
         }
     }
 
-    // Bluetooth Servisini Aç / Kapat veya Ayarları Aç
     public static void SetBluetoothEnabled(bool enabled)
     {
         try
         {
-            string status = enabled ? "On" : "Off";
-            Process.Start(new ProcessStartInfo
+            string cmd = enabled
+                ? "Start-Service bthserv -ErrorAction SilentlyContinue"
+                : "Stop-Service bthserv -ErrorAction SilentlyContinue";
+            using var proc = Process.Start(new ProcessStartInfo
             {
                 FileName = "powershell",
-                Arguments = $"-WindowStyle Hidden -Command \"Start-Service bthserv -ErrorAction SilentlyContinue\"",
+                Arguments = $"-NoProfile -WindowStyle Hidden -Command \"{cmd}\"",
                 CreateNoWindow = true,
                 UseShellExecute = false
             });
-            OpenUri("ms-settings:bluetooth");
         }
-        catch
-        {
-            OpenUri("ms-settings:bluetooth");
-        }
+        catch { }
+        OpenUri("ms-settings:bluetooth");
     }
 
     public static void OpenUri(string uri)
     {
         try
         {
-            Process.Start(new ProcessStartInfo { FileName = uri, UseShellExecute = true });
+            using var proc = Process.Start(new ProcessStartInfo { FileName = uri, UseShellExecute = true });
         }
         catch { }
     }
 
-    // Uygulama İçi Tıklanabilir (Click-Through) Sıcak Gece Işığı Filtresi (Tüm Ekranı Korur)
     static Window? dimmerWindow;
 
     [DllImport("user32.dll")]

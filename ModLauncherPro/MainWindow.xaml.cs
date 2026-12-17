@@ -69,7 +69,13 @@ public partial class MainWindow : FluentWindow
         if (data.Settings.StartWithWindows)
             StartupHelper.Set(true);
 
-        tray = new TrayService(data, ShowWindow, ExitApp);
+        tray = new TrayService(
+            data,
+            ShowWindow,
+            ExitApp,
+            ExecuteModeFullAsync,
+            () => focusService.StopSession(),
+            () => activeMode?.Name);
 
         hotkeys = new HotkeyService(OnHotkeyPressed);
         var failed = hotkeys.RegisterAll(data.Modes);
@@ -211,11 +217,14 @@ public partial class MainWindow : FluentWindow
     async Task ExecuteModeFullAsync(Mode mode)
     {
         activeMode = mode;
-        await automationService.ExecuteModeActionsAsync(mode);
+        var errors = await automationService.ExecuteModeAsync(mode, data.Settings);
         focusService.StartSession(mode);
 
         if (!mode.EnablePomodoro)
             Title = $"Mod Launcher Pro — [{mode.Name}]";
+
+        if (errors.Count > 0)
+            tray.Notify("Bazı eylemler çalışmadı", string.Join("\n", errors));
     }
 
     // ---------- JSON Profil Dışa / İçe Aktarma ----------

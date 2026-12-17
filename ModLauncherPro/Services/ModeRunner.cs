@@ -20,12 +20,15 @@ public static class ModeRunner
                 errors.Add($"{action.DisplayName}: {error}");
 
             bool isLast = i == actions.Count - 1;
-            if (!isLast && settings.DelayBetweenActionsMs > 0)
+            if (!isLast && action.Type != ActionType.WaitDelay && settings.DelayBetweenActionsMs > 0)
                 await Task.Delay(settings.DelayBetweenActionsMs);
         }
 
         return errors;
     }
+
+    public static Task<string?> RunSingleAsync(ModeAction action, AppSettings settings) =>
+        TryExecuteAsync(action, settings);
 
     public static async Task<string?> TryExecuteAsync(ModeAction action, AppSettings settings)
     {
@@ -42,6 +45,13 @@ public static class ModeRunner
 
     static async Task ExecuteAsync(ModeAction action, AppSettings settings)
     {
+        if (action.Type == ActionType.WaitDelay)
+        {
+            int delay = action.DelayMs > 0 ? action.DelayMs : 1000;
+            await Task.Delay(delay);
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(action.Target))
             throw new InvalidOperationException("Hedef boş.");
 
@@ -56,6 +66,9 @@ public static class ModeRunner
             case ActionType.CloseApp:
                 await CloseAppAsync(action);
                 break;
+            case ActionType.RunScript:
+                RunPowerShell(action.Target);
+                break;
         }
     }
 
@@ -64,7 +77,7 @@ public static class ModeRunner
         if (!File.Exists(action.Target))
             throw new FileNotFoundException("Dosya bulunamadı: " + action.Target);
 
-        Process.Start(new ProcessStartInfo
+        using var proc = Process.Start(new ProcessStartInfo
         {
             FileName = action.Target,
             Arguments = action.Arguments,
@@ -92,7 +105,7 @@ public static class ModeRunner
 
         if (!string.IsNullOrWhiteSpace(browser) && File.Exists(browser))
         {
-            Process.Start(new ProcessStartInfo
+            using var proc = Process.Start(new ProcessStartInfo
             {
                 FileName = browser,
                 Arguments = $"\"{url}\"",
@@ -101,7 +114,7 @@ public static class ModeRunner
         }
         else
         {
-            Process.Start(new ProcessStartInfo
+            using var proc = Process.Start(new ProcessStartInfo
             {
                 FileName = url,
                 UseShellExecute = true
@@ -140,5 +153,20 @@ public static class ModeRunner
             foreach (var p in processes)
                 p.Dispose();
         }
+    }
+
+    public static void RunPowerShell(string command)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+            throw new InvalidOperationException("Komut boş.");
+
+        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(command));
+        using var proc = Process.Start(new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            CreateNoWindow = true,
+            UseShellExecute = false
+        });
     }
 }
